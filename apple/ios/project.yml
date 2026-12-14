@@ -1,0 +1,61 @@
+name: Sprechzettel
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "18.0"
+packages:
+  PrompterCore:
+    path: PrompterCore
+targets:
+  SprechzettelMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: ../mac/Sources
+      - path: ../mac/Assets.xcassets
+      - path: Sprechzettel/Prompter.swift
+      - path: Sprechzettel/SpeechFollower.swift
+    dependencies:
+      - package: PrompterCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.sprechzettel.mac
+        PRODUCT_NAME: Sprechzettel
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_MODULE_NAME: SprechzettelMac
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""   # hier deine Apple-Team-ID eintragen
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES   # ohne Dock-Symbol, nur so erscheint das Fenster auch über Vollbild-Programmen
+        INFOPLIST_KEY_CFBundleDisplayName: Sprechzettel
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Das Mikrofon lässt den Text deiner Stimme folgen."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Die Spracherkennung erkennt, wo du im Text bist, damit der Text mitläuft."
+  Sprechzettel:
+    type: application
+    platform: iOS
+    sources: [Sprechzettel]
+    dependencies:
+      - package: PrompterCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.sprechzettel
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""   # hier deine Apple-Team-ID eintragen
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Sprechzettel
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_NSCameraUsageDescription: "Die Kamera nimmt deine Videos auf."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Das Mikrofon nimmt den Ton auf und lässt den Text deiner Stimme folgen."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Die Spracherkennung erkennt, wo du im Text bist, damit der Text mitläuft."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Damit du Aufnahmen in deine Fotos sichern kannst."

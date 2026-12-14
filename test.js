@@ -1,0 +1,22 @@
+const assert = require('node:assert');
+const { words, tokenize, advance, ausMarkdown } = require('./matcher.js');
+
+const script = tokenize('Hallo zusammen, heute zeige ich euch etwas.\nDas ist der zweite Absatz – mit Strich.').map(t => t.norm);
+assert.deepStrictEqual(words('Grüße, Welt!'), ['grüsse', 'welt']);
+assert.strictEqual(tokenize('a\n\nb').filter(t => t.paragraphStart).length, 2);
+assert.strictEqual(tokenize('Absatz – mit').length, 2, 'Gedankenstrich hängt am Wort davor');
+assert.strictEqual(advance(script, 0, words('hallo')), 1);
+assert.strictEqual(advance(script, 1, words('zusammen heute zeige')), 4);
+assert.strictEqual(advance(script, 4, words('hallo zusammen')), 4, 'nie rückwärts');
+assert.strictEqual(advance(script, 0, words('zweite')), 0, 'ein einzelnes Wort springt nicht');
+assert.strictEqual(advance(tokenize('eins '.repeat(40) + 'rot grün blau').map(t => t.norm), 0, words('rot grün blau')), 0, 'nicht über das Fenster hinaus');
+const regie = tokenize('[lächeln] Hallo zusammen. [Pause 3]\nHeute [Produkt zeigen] geht es los.');
+assert.deepStrictEqual(regie.filter(t => t.cue).map(t => [t.text, t.pause]), [['lächeln', 0], ['Pause 3', 3], ['Produkt zeigen', 0]]);
+assert.strictEqual(tokenize('[pause]')[0].pause, 2, 'Pause ohne Zahl dauert 2 Sekunden');
+const gesprochen = regie.filter(t => !t.cue).map(t => t.norm);
+assert.strictEqual(advance(gesprochen, 2, words('heute geht es')), 5, 'Anweisungen bremsen das Mitlaufen nicht');
+assert.strictEqual(tokenize('a [offen b').length, 3, 'offene Klammer verschluckt nichts');
+const md = '---\ntitle: x\n---\n# Titel\n\n- **Hallo** [lächeln] _zusammen_\n> Mehr auf [meiner Seite](https://example.com) und [[Notiz|hier]]. [Pause 3]\n\n![Bild](a.png)\n';
+assert.strictEqual(ausMarkdown(md), 'Titel\n\nHallo [lächeln] zusammen\nMehr auf meiner Seite und hier. [Pause 3]');
+assert.strictEqual(ausMarkdown('Nur Text mit datei_name.'), 'Nur Text mit datei_name.');
+console.log('Alle Tests grün');

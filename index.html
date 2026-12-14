@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sprechzettel: Teleprompter im Browser</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #111; color: #eee; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 28px; margin: 0; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  textarea { width: 100%; box-sizing: border-box; height: 260px; padding: 12px; font: inherit; border-radius: 10px; border: 1px solid #444; background: #1b1b1b; color: inherit; }
+  button, select { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #555; background: #242424; color: #eee; cursor: pointer; }
+  button.haupt { background: #e8791c; border-color: #e8791c; color: #111; font-weight: 600; padding: 10px 20px; }
+  .zeile { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 14px 0; }
+  .klein { color: #aaa; font-size: 14px; }
+  .warnung { border: 1px solid #e8791c; border-radius: 10px; padding: 10px 14px; }
+  #leser { display: flex; flex-direction: column; background: #000; height: 230px; border-radius: 10px; overflow: hidden; margin-top: 16px; }
+  /* Platz zum Weiterscrollen als Inhalt, nicht als padding: sonst schiebt es die Leiste aus dem Fenster. */
+  #text::after { content: ''; display: block; height: 300px; }
+  #text { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px 0; font-weight: 600; line-height: 1.35; scrollbar-width: none; }
+  #text p { margin: 0 0 .6em; }
+  .regie { display: inline-block; font-size: .6em; font-weight: 500; font-style: italic; color: #ffb45e; border: 1px solid #7a4a1a; border-radius: 6px; padding: 0 .4em; vertical-align: middle; }
+  .regie.wartet { background: #e8791c; color: #111; }
+  #knoepfe { margin: 6px 0; }
+  #knoepfe button { font-size: 14px; padding: 3px 10px; }
+  .gelesen { opacity: .4; }
+  .aktuell { background: rgba(232,121,28,.45); border-radius: 6px; }
+  #leiste { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 10px; background: #161616; font: 13px system-ui, sans-serif; color: #ccc; }
+  #leiste button { padding: 3px 10px; }
+  body.schwebt { margin: 0; background: #000; }
+  body.schwebt #leser { height: 100vh; margin: 0; border-radius: 0; }
+  dialog { max-width: 480px; border-radius: 14px; border: 1px solid #555; background: #1b1b1b; color: #eee; padding: 24px; }
+  dialog::backdrop { background: rgba(0,0,0,.7); }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Sprechzettel</h1><button id="hilfe">Anleitung</button></header>
+  <p class="klein">Teleprompter im Browser. Gratis, ohne Konto. Dein Text bleibt in diesem Browser gespeichert.</p>
+  <div class="zeile" style="justify-content:space-between">
+    <label for="skript">Dein Skript</label>
+    <button id="oeffne-datei">Datei öffnen (.txt, .md)</button>
+    <input type="file" id="datei" accept=".txt,.md,.markdown,text/plain,text/markdown" hidden>
+  </div>
+  <div class="zeile" id="knoepfe"><span class="klein">Regie einfügen:</span>
+    <button>Pause 3</button><button>lächeln</button><button>langsamer</button><button>betonen</button><button>in die Kamera schauen</button>
+  </div>
+  <textarea id="skript"></textarea>
+  <div class="zeile">
+    <label>Mitlaufen <select id="modus"><option value="stimme">mit der Stimme</option><option value="fest">mit festem Tempo</option></select></label>
+    <label>Sprache <select id="sprache"><option value="de-CH">Deutsch (Schweiz)</option><option value="de-DE">Deutsch (Deutschland)</option><option value="en-US">English</option></select></label>
+    <label>Schrift <input id="schrift" type="range" min="18" max="56"></label>
+  </div>
+  <button class="haupt" id="oeffnen">Schwebendes Lesefenster öffnen</button>
+  <p class="warnung">Teilst du in Zoom deinen <b>ganzen Bildschirm</b>, sehen alle den Teleprompter. Gib dann nur das einzelne Programmfenster frei.<br>Das schwebende Fenster folgt ausserdem nicht in Programme im <b>Vollbild</b>. Lass Zoom im normalen Fenster.</p>
+  <p class="klein" id="datenschutz">Beim Mitlaufen mit der Stimme nutzt du die Spracherkennung deines Browsers. Sie kann den Ton an den Hersteller des Browsers schicken (bei Chrome an Google). Mit festem Tempo wird das Mikrofon nicht benutzt.</p>
+
+  <div id="platz">
+    <div id="leser">
+      <div id="text"></div>
+      <div id="leiste">
+        <button id="start">▶ Start</button>
+        <button id="zurueck">⏮ Anfang</button>
+        <button id="langsamer" title="langsamer">−</button><span id="tempo"></span><button id="schneller" title="schneller">+</button>
+        <span id="meldung"></span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog id="tutorial">
+  <h2 id="t-titel"></h2>
+  <p id="t-text"></p>
+  <div class="zeile" style="justify-content:space-between">
+    <span class="klein" id="t-nr"></span>
+    <span><button id="t-zurueck">Zurück</button> <button class="haupt" id="t-weiter">Weiter</button></span>
+  </div>
+</dialog>
+
+<script src="matcher.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const leser = $('leser'), feld = $('text');
+// Elemente einmal merken: im schwebenden Fenster findet getElementById sie nicht mehr.
+const startKnopf = $('start'), meldung = $('meldung'), tempoAnzeige = $('tempo');
+const skript = $('skript'), modus = $('modus'), sprache = $('sprache'), schrift = $('schrift');
+
+const gespeichert = (name, sonst) => { try { return localStorage.getItem(name) ?? sonst; } catch { return sonst; } };
+const merke = (name, wert) => { try { localStorage.setItem(name, wert); } catch {} };
+
+skript.value = gespeichert('skript', 'Hallo zusammen.\nHier steht dein Text. Ersetze ihn oben durch dein eigenes Skript und klicke auf Start.');
+modus.value = gespeichert('modus', 'stimme');
+sprache.value = gespeichert('sprache', 'de-CH');
+schrift.value = gespeichert('schrift', 30);
+let tempo = Number(gespeichert('tempo', 100));
+
+let tokens = [], spans = [], woerter = [], wortSpans = [], erledigt = new Set(), position = 0, laeuft = false, erkennung = null, takt = 0, schwebe = null;
+
+function zeichne() {
+  tokens = Matcher.tokenize(skript.value);
+  feld.textContent = '';
+  let absatz;
+  spans = tokens.map(t => {
+    if (t.paragraphStart) absatz = feld.appendChild(document.createElement('p'));
+    const span = document.createElement('span');
+    span.textContent = t.text;
+    if (t.cue) span.classList.add('regie');
+    absatz.append(span, ' ');
+    return span;
+  });
+  woerter = tokens.filter(t => !t.cue).map(t => t.norm);
+  wortSpans = spans.filter((s, i) => !tokens[i].cue);
+  erledigt.clear();
+  position = 0;
+  feld.scrollTop = 0;
+  markiere();
+}
+
+function markiere() {
+  const stimme = modus.value === 'stimme';
+  let wort = 0;   // position zählt nur gesprochene Wörter
+  spans.forEach((s, i) => {
+    const regie = tokens[i].cue;
+    s.classList.toggle('gelesen', stimme && wort < position);
+    s.classList.toggle('aktuell', stimme && laeuft && !regie && wort === position);
+    if (!regie) wort++;
+  });
+}
+
+function bewege() {
+  // Das Fenster, in dem der Text gerade liegt: sonst bremst der Browser den verdeckten Tab.
+  const fenster = leser.ownerDocument.defaultView;
+  let zuletzt = fenster.performance.now(), y = feld.scrollTop;
+  const lauf = takt = takt + 1;
+  let wartetBis = 0, wartend = null;
+  const schritt = jetzt => {
+    if (!laeuft || lauf !== takt) return;
+    const dt = Math.min(0.1, Math.max(0, (jetzt - zuletzt) / 1000));
+    zuletzt = jetzt;
+    if (modus.value === 'fest') {
+      if (wartend) {
+        const rest = Math.ceil((wartetBis - jetzt) / 1000);
+        if (rest > 0) { meldung.textContent = 'Pause ' + rest; fenster.requestAnimationFrame(schritt); return; }
+        wartend.classList.remove('wartet');
+        wartend = null;
+        meldung.textContent = '';
+      }
+      // Erreicht eine Pause die Lesezeile (oben), bleibt der Text stehen.
+      const zeile = Number(schrift.value) * 1.35;
+      const oben = feld.getBoundingClientRect().top;
+      for (let i = 0; i < tokens.length; i++) {
+        if (!tokens[i].pause || erledigt.has(i)) continue;
+        const abstand = spans[i].getBoundingClientRect().top - oben;
+        if (abstand > 10 + zeile) break;
+        erledigt.add(i);
+        if (abstand < -zeile) continue;   // von Hand darüber gescrollt
+        wartend = spans[i];
+        wartend.classList.add('wartet');
+        wartetBis = jetzt + tokens[i].pause * 1000;
+        fenster.requestAnimationFrame(schritt);
+        return;
+      }
+      if (Math.abs(feld.scrollTop - y) > 4) y = feld.scrollTop;   // von Hand verschoben
+      y += Number(schrift.value) * 1.35 * 0.4 * tempo / 100 * dt;
+      feld.scrollTop = y;
+    } else if (position > 0 && wortSpans.length) {
+      const span = wortSpans[Math.min(position, wortSpans.length - 1)];
+      const ziel = Math.max(0, feld.scrollTop + span.getBoundingClientRect().top - feld.getBoundingClientRect().top - feld.clientHeight * 0.3);
+      y += (ziel - y) * Math.min(1, dt * 2.5);
+      feld.scrollTop = y;
+    }
+    fenster.requestAnimationFrame(schritt);
+  };
+  fenster.requestAnimationFrame(schritt);
+}
+
+// Stimm-Modus: eine erreichte [Pause] zählt sichtbar herunter. Der Text folgt ohnehin der Stimme.
+function zaehlePausen() {
+  let wort = 0;
+  tokens.forEach((t, i) => {
+    if (!t.cue) { wort++; return; }
+    if (!t.pause || erledigt.has(i) || !position || wort > position) return;
+    erledigt.add(i);
+    const fenster = leser.ownerDocument.defaultView, span = spans[i];
+    let rest = t.pause;
+    const zeige = () => {
+      if (!laeuft || rest <= 0) { span.textContent = t.text; span.classList.remove('wartet'); fenster.clearInterval(uhr); return; }
+      span.textContent = 'Pause ' + rest--;
+      span.classList.add('wartet');
+    };
+    const uhr = fenster.setInterval(zeige, 1000);
+    zeige();
+  });
+}
+
+function hoere() {
+  const Erkennung = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Erkennung) { meldung.textContent = 'Dieser Browser kann nicht mithören. Nimm Chrome oder Edge oder festes Tempo.'; return false; }
+  const r = erkennung = new Erkennung();
+  r.lang = sprache.value;
+  r.continuous = true;
+  r.interimResults = true;
+  r.onresult = e => {
+    // Chrome liefert den Satz in Bruchstücken: erst zusammengesetzt reicht es zum Mitlaufen.
+    const gehoert = Array.from(e.results, teil => teil[0].transcript).join(' ');
+    const letzte = Matcher.words(gehoert).slice(-6);
+    position = Matcher.advance(woerter, position, letzte);
+    meldung.textContent = 'gehört: … ' + letzte.slice(-4).join(' ');
+    zaehlePausen();
+    markiere();
+  };
+  r.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    meldung.textContent = e.error === 'not-allowed' ? 'Bitte das Mikrofon erlauben.' : 'Spracherkennung: ' + e.error;
+    stopp();
+  };
+  // Der Browser beendet die Erkennung von selbst, darum neu starten.
+  r.onend = () => { if (laeuft && erkennung === r) try { r.start(); } catch {} };
+  meldung.textContent = 'hört zu …';
+  r.start();
+  return true;
+}
+
+function stopp() {
+  laeuft = false;
+  spans.forEach(s => s.classList.remove('wartet'));
+  if (/^(Pause |gehört|hört zu)/.test(meldung.textContent)) meldung.textContent = '';
+  if (erkennung) { erkennung.onend = null; erkennung.abort(); erkennung = null; }
+  startKnopf.textContent = '▶ Start';
+  markiere();
+}
+
+function start() {
+  if (laeuft) return stopp();
+  meldung.textContent = '';
+  if (modus.value === 'stimme' && !hoere()) return;
+  laeuft = true;
+  startKnopf.textContent = '⏸ Pause';
+  markiere();
+  bewege();
+}
+
+function anfang() { erledigt.clear(); spans.forEach(s => s.classList.remove('wartet')); meldung.textContent = ''; position = 0; feld.scrollTop = 0; markiere(); if (laeuft) bewege(); }
+
+function setzeTempo(neu) {
+  tempo = Math.min(200, Math.max(40, neu));
+  merke('tempo', tempo);
+  tempoAnzeige.textContent = tempo + ' %';
+}
+
+function taste(e) {
+  const ziel = e.target;
+  if (ziel && ['TEXTAREA', 'INPUT', 'SELECT', 'BUTTON'].includes(ziel.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); start(); }
+  else if (e.code === 'KeyR') anfang();
+  else if (e.code === 'ArrowUp') { e.preventDefault(); setzeTempo(tempo + 10); }
+  else if (e.code === 'ArrowDown') { e.preventDefault(); setzeTempo(tempo - 10); }
+}
+
+async function oeffnen() {
+  if (schwebe) { schwebe.close(); return; }
+  if (!('documentPictureInPicture' in window)) {
+    meldung.textContent = 'Kein schwebendes Fenster in diesem Browser. Nimm Chrome oder Edge.';
+    leser.scrollIntoView();
+    return;
+  }
+  schwebe = await documentPictureInPicture.requestWindow({ width: 640, height: 240 });
+  for (const stil of document.querySelectorAll('style')) schwebe.document.head.append(stil.cloneNode(true));
+  schwebe.document.body.className = 'schwebt';
+  schwebe.document.body.append(leser);
+  schwebe.document.addEventListener('keydown', taste);
+  $('oeffnen').textContent = 'Lesefenster schliessen';
+  if (laeuft) bewege();
+  schwebe.addEventListener('pagehide', () => {
+    stopp();
+    $('platz').append(leser);
+    schwebe = null;
+    $('oeffnen').textContent = 'Schwebendes Lesefenster öffnen';
+  });
+}
+
+for (const knopf of document.querySelectorAll('#knoepfe button')) knopf.onclick = () => {
+  skript.setRangeText('[' + knopf.textContent + '] ', skript.selectionStart, skript.selectionEnd, 'end');
+  skript.focus();
+  skript.oninput();
+};
+$('oeffne-datei').onclick = () => $('datei').click();
+$('datei').onchange = async e => {
+  const datei = e.target.files[0];
+  e.target.value = '';   // dieselbe Datei nochmals wählbar
+  if (!datei) return;
+  const roh = await datei.text();
+  const text = /\.(md|markdown)$/i.test(datei.name) ? Matcher.ausMarkdown(roh) : roh;
+  if (skript.value.trim() && gespeichert('skript') !== null && !confirm('Dein jetziges Skript durch «' + datei.name + '» ersetzen?')) return;
+  skript.value = text;
+  skript.oninput();
+};
+skript.oninput = () => { merke('skript', skript.value); stopp(); zeichne(); };
+modus.onchange = () => { merke('modus', modus.value); stopp(); };
+sprache.onchange = () => { merke('sprache', sprache.value); stopp(); };
+schrift.oninput = () => { merke('schrift', schrift.value); feld.style.fontSize = schrift.value + 'px'; };
+startKnopf.onclick = () => { startKnopf.blur(); start(); };
+$('zurueck').onclick = anfang;
+$('langsamer').onclick = () => setzeTempo(tempo - 10);
+$('schneller').onclick = () => setzeTempo(tempo + 10);
+$('oeffnen').onclick = oeffnen;
+document.addEventListener('keydown', taste);
+
+const schritte = [
+  ['Willkommen', 'Sprechzettel zeigt dir deinen Text beim Aufnehmen, zum Beispiel über Zoom. In fünf kurzen Schritten weisst du alles. Am besten geht es mit Chrome oder Edge am Computer.'],
+  ['1. Text einfügen', 'Füge dein Skript in das grosse Feld ein oder öffne eine Text- oder Markdown-Datei. Jeder Zeilenumbruch wird ein neuer Absatz. Der Text bleibt in diesem Browser gespeichert.'],
+  ['2. Regieanweisungen', 'Schreibe Hinweise in eckige Klammern, zum Beispiel [lächeln] oder [Produkt zeigen]. Sie erscheinen farbig und werden beim Mitlaufen übersprungen. [Pause 3] hält den Text bei festem Tempo drei Sekunden an.'],
+  ['3. Lesefenster öffnen', 'Klicke auf «Schwebendes Lesefenster öffnen» und schiebe das Fenster direkt unter deine Kamera. So schaust du fast in die Linse.'],
+  ['4. Mitlaufen lassen', 'Klicke im Lesefenster auf Start. «Mit der Stimme» folgt dem, was du sagst: erlaube dafür das Mikrofon. «Mit festem Tempo» läuft gleichmässig, mit − und + stellst du es ein. Im Lesefenster gehen auch Leertaste, R und die Pfeiltasten.'],
+  ['5. Aufnehmen in Zoom', 'Die normale Zoom-Aufnahme deiner Kamera zeigt den Teleprompter nicht. Teilst du den ganzen Bildschirm, ist er sichtbar: gib dann nur das einzelne Programmfenster frei. Lass Zoom nicht im Vollbild, sonst verschwindet das Lesefenster. Probier das einmal mit einer kurzen Testaufnahme.'],
+];
+let nr = 0;
+function zeigeSchritt() {
+  $('t-titel').textContent = schritte[nr][0];
+  $('t-text').textContent = schritte[nr][1];
+  $('t-nr').textContent = (nr + 1) + ' / ' + schritte.length;
+  $('t-zurueck').hidden = nr === 0;
+  $('t-weiter').textContent = nr === schritte.length - 1 ? 'Los gehts' : 'Weiter';
+}
+$('t-weiter').onclick = () => { if (nr < schritte.length - 1) { nr++; zeigeSchritt(); } else $('tutorial').close(); };
+$('t-zurueck').onclick = () => { nr--; zeigeSchritt(); };
+$('tutorial').onclose = () => merke('tutorial', 'gesehen');
+$('hilfe').onclick = () => { nr = 0; zeigeSchritt(); $('tutorial').showModal(); };
+
+feld.style.fontSize = schrift.value + 'px';
+setzeTempo(tempo);
+zeichne();
+if (!gespeichert('tutorial')) $('hilfe').onclick();
+</script>
+</body>
+</html>
